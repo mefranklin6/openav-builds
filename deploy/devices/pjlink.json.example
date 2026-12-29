@@ -1,0 +1,4 @@
+[
+  { "id": "room101-projector", "host": "10.20.1.21", "passwordEnv": "PJLINK_PASSWORD" },
+  { "id": "room102-projector", "host": "10.20.1.22", "passwordEnv": "PJLINK_PASSWORD" }
+]

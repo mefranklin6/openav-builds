@@ -1,0 +1,45 @@
+# Driver types run on every host. generate.py turns this and hosts.yml into each host's
+# compose.yml, haproxy.cfg and keepalived.conf.
+#
+# Size replicas so that ONE host can carry the whole campus: when other hosts fail, the
+# survivor serves everything with only its own replicas.
+#
+# concurrency: parallel only for drivers that support it (see TODO.md in the framework
+# repository). Serial drivers make one device call at a time per replica, so give them
+# more replicas.
+
+image: ghcr.io/mefranklin6/microservice-{driver}:latest
+first_port: 18000 # replicas are published on consecutive ports from here, the same on every host
+
+defaults:
+  replicas: 2
+  concurrency: serial
+  memory: 256m
+  environment:
+    LOG_LEVEL: info
+    CACHE_MISS_WAIT_MS: "5000"
+
+drivers:
+  # parallel: no shared state
+  apc-pdu: { concurrency: parallel }
+  biamp-tesira-dsp: { concurrency: parallel }
+  global-cache: { concurrency: parallel }
+  monitoring: { concurrency: parallel }
+  nec-fpd: { concurrency: parallel }
+  qsc-core-dsp: { concurrency: parallel }
+  roku-fpd: { concurrency: parallel }
+  rs232-extron: { concurrency: parallel }
+  shure-dsp: { concurrency: parallel }
+  sony-cgi: { concurrency: parallel }
+
+  # serial until fixed (TODO.md)
+  extron-sis: { replicas: 4 }
+  waveshare-modbus-poe-eth-relay: { replicas: 2 }
+  kramer-switcher: { replicas: 2 }
+  pjlink: { replicas: 4 }
+  crestron-dm-switcher: { replicas: 2 }
+  sony-fpd: { replicas: 2 }
+
+  # UDP drivers serve one device per container until the framework's shared UDP port is
+  # fixed (TODO.md). Leave them out, or give each device its own entry, e.g.:
+  # visca-ip-room101: { driver: visca-ip, replicas: 1, devices: visca-ip-room101.json }

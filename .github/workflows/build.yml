@@ -1,0 +1,141 @@
+name: Build images
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      framework_ref:
+        description: Framework branch, tag or commit to build against
+        default: openapi
+  schedule:
+    - cron: "0 6 * * 1" # weekly, to pick up driver fixes from Dartmouth
+
+env:
+  FRAMEWORK_REPO: mefranklin6/microservice-framework
+  FRAMEWORK_REF: ${{ inputs.framework_ref || 'openapi' }}
+
+jobs:
+  test-framework:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.FRAMEWORK_REPO }}
+          ref: ${{ env.FRAMEWORK_REF }}
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+      - run: bash scripts/test.sh -race
+
+  build:
+    needs: test-framework
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false # one driver failing to compile shouldn't stop the others
+      matrix:
+        driver:
+          - apc-pdu
+          - attero-tech-bt
+          - biamp-tesira-dsp
+          - crestron-dm-switcher
+          - extron-sis
+          - global-cache
+          - kramer-switcher
+          - monitoring
+          - nec-fpd
+          - pjlink
+          - qsc-core-dsp
+          - roku-fpd
+          - rs232-extron
+          - shure-dsp
+          - sony-cgi
+          - sony-fpd
+          - visca-ip
+          - waveshare-modbus-poe-eth-relay
+        include:
+          # Image target: distroless unless the driver needs system tools.
+          - driver: monitoring
+            target: alpine
+            apk: iputils
+    steps:
+      - name: Check out this repository (Dockerfile)
+        uses: actions/checkout@v4
+        with:
+          path: builds
+
+      - name: Check out the Dartmouth driver
+        uses: actions/checkout@v4
+        with:
+          repository: Dartmouth-OpenAV/microservice-${{ matrix.driver }}
+          path: driver
+          submodules: false
+          fetch-depth: 0 # to show recent Dockerfile commits if the check below fails
+
+      - name: Check the driver's Dockerfile is the one last reviewed
+        run: |
+          expected=$(awk -v d="${{ matrix.driver }}" '$1 == d { print $2 }' builds/dockerfile-hashes.txt)
+          actual=$(sha256sum driver/Dockerfile | cut -d' ' -f1)
+          if [ "$expected" != "$actual" ]; then
+            echo "::error title=Driver Dockerfile changed::microservice-${{ matrix.driver }}/Dockerfile changed since it was reviewed. Check whether this repository's Dockerfile needs the same change, then set its hash in dockerfile-hashes.txt to ${actual}."
+            git -C driver log -5 --format='%h %ad %an: %s' --date=short -- Dockerfile
+            exit 1
+          fi
+
+      - name: Apply this repository's patches to the driver
+        run: |
+          shopt -s nullglob
+          for patch in builds/patches/${{ matrix.driver }}/*.patch; do
+            echo "applying ${patch}"
+            git -C driver apply --verbose "${GITHUB_WORKSPACE}/${patch}"
+          done
+
+      - name: Check out the framework fork in place of the driver's submodule
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.FRAMEWORK_REPO }}
+          ref: ${{ env.FRAMEWORK_REF }}
+          path: driver/source/microservice-framework
+
+      - name: Work out image tags
+        id: meta
+        run: |
+          echo "driver_sha=$(git -C driver rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+          echo "framework_sha=$(git -C driver/source/microservice-framework rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+          version=$(grep -m1 -oE 'FrameworkVersion = "[^"]+"' driver/source/microservice-framework/framework/openapi.go | cut -d'"' -f2)
+          echo "framework_version=${version}" >> "$GITHUB_OUTPUT"
+          echo "image=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/microservice-${{ matrix.driver }}" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: driver
+          file: builds/Dockerfile
+          target: ${{ matrix.target || 'distroless' }}
+          build-args: |
+            DRIVER=microservice-${{ matrix.driver }}
+            APK_PACKAGES=${{ matrix.apk }}
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: |
+            ${{ steps.meta.outputs.image }}:latest
+            ${{ steps.meta.outputs.image }}:fw-${{ steps.meta.outputs.framework_version }}
+            ${{ steps.meta.outputs.image }}:fw-${{ steps.meta.outputs.framework_sha }}-drv-${{ steps.meta.outputs.driver_sha }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.description=Dartmouth-OpenAV microservice-${{ matrix.driver }} built on the OpenAPI framework fork
+            org.opencontainers.image.licenses=GPL-3.0-or-later
+            org.opencontainers.image.revision=driver ${{ steps.meta.outputs.driver_sha }}, framework ${{ steps.meta.outputs.framework_sha }}
+          cache-from: type=gha,scope=${{ matrix.driver }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.driver }}
