@@ -8,7 +8,7 @@ Container images of the [Dartmouth-OpenAV](https://github.com/Dartmouth-OpenAV) 
 
 ## Images
 
-Each driver is published as `ghcr.io/mefranklin6/microservice-<device>`:
+Each driver is published as `ghcr.io/mefranklin6/openav-<device>`:
 
 | Tag | Meaning |
 |---|---|
@@ -23,7 +23,7 @@ Drivers: apc-pdu, attero-tech-bt, biamp-tesira-dsp, crestron-dm-switcher, extron
 ```sh
 docker run -d -p 8080:80 \
   -e DEVICES_JSON='[{"id":"projector1","host":"10.0.0.20","password":"secret"}]' \
-  ghcr.io/mefranklin6/microservice-pjlink
+  ghcr.io/mefranklin6/openav-pjlink
 
 curl http://localhost:8080/devices/projector1/power?wait=5000
 ```
@@ -93,7 +93,7 @@ To build one image locally:
 git clone https://github.com/Dartmouth-OpenAV/microservice-pjlink driver
 git clone -b openapi https://github.com/mefranklin6/microservice-framework driver/source/microservice-framework
 rm -rf driver/source/microservice-framework/.git
-docker build -f Dockerfile --build-arg DRIVER=microservice-pjlink -t microservice-pjlink driver
+docker build -f Dockerfile --build-arg DRIVER=microservice-pjlink -t openav-pjlink driver
 ```
 
 ## License

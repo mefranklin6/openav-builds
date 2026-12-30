@@ -8,7 +8,7 @@
 # repository). Serial drivers make one device call at a time per replica, so give them
 # more replicas.
 
-image: ghcr.io/mefranklin6/microservice-{driver}:latest
+image: ghcr.io/mefranklin6/openav-{driver}:latest
 first_port: 18000 # replicas are published on consecutive ports from here, the same on every host
 
 defaults:

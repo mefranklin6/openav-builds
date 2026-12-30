@@ -108,7 +108,7 @@ jobs:
           echo "framework_sha=$(git -C driver/source/microservice-framework rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
           version=$(grep -m1 -oE 'FrameworkVersion = "[^"]+"' driver/source/microservice-framework/framework/openapi.go | cut -d'"' -f2)
           echo "framework_version=${version}" >> "$GITHUB_OUTPUT"
-          echo "image=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/microservice-${{ matrix.driver }}" >> "$GITHUB_OUTPUT"
+          echo "image=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/openav-${{ matrix.driver }}" >> "$GITHUB_OUTPUT"
 
       - uses: docker/setup-buildx-action@v3
 
