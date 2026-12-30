@@ -22,6 +22,7 @@ defaults:
 drivers:
   # parallel: no shared state
   apc-pdu: { concurrency: parallel }
+  attero-tech-bt: { concurrency: parallel }
   biamp-tesira-dsp: { concurrency: parallel }
   global-cache: { concurrency: parallel }
   monitoring: { concurrency: parallel }
@@ -39,7 +40,5 @@ drivers:
   pjlink: { replicas: 4 }
   crestron-dm-switcher: { replicas: 2 }
   sony-fpd: { replicas: 2 }
+  visca-ip: { replicas: 2 }
 
-  # UDP drivers serve one device per container until the framework's shared UDP port is
-  # fixed (TODO.md). Leave them out, or give each device its own entry, e.g.:
-  # visca-ip-room101: { driver: visca-ip, replicas: 1, devices: visca-ip-room101.json }
